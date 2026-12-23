@@ -45,10 +45,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
 
-CMD ["gunicorn", \
-    "src.api.main:app", \
-    "--chdir", "/app", \
-    "--pythonpath", "/app", \
-    "--workers", "2", \
-    "--worker-class", "uvicorn.workers.UvicornWorker", \
-    "--bind", "0.0.0.0:8000"]
+CMD ["sh", "-c", "exec gunicorn src.api.main:app --chdir /app --pythonpath /app --workers ${WORKERS:-${WEB_CONCURRENCY:-2}} --worker-class uvicorn.workers.UvicornWorker --forwarded-allow-ips='*' --bind 0.0.0.0:8000"]

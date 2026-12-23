@@ -76,13 +76,13 @@ class ModelConfig:
 class TrainConfig:
     # Data
     data_dir: Path = PROCESSED_DIR
-    num_workers: int = 1  # Keep low to save RAM
-    pin_memory: bool = False  # Avoid swap pressure on low-RAM hosts
+    num_workers: int = 2  # Windows-safe worker count for 16GB RAM
+    pin_memory: bool = True
 
     # Training
     epochs: int = 50
-    batch_size: int = 8
-    grad_accum_steps: int = 4  # Effective batch size = 32
+    batch_size: int = 32
+    grad_accum_steps: int = 1  # Effective batch size = 32
     learning_rate: float = 1e-3
     weight_decay: float = 1e-5
     label_smoothing: float = 0.1

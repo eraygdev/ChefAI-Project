@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChefAI — Food Recognition, Allergen Safety &amp; Calorie Tracker</title>
+  <meta name="description" content="AI-powered dish recognition, personalized allergen safety warnings, recipes, and transparent TürKomp/MoH ingredient-level calorie calculation." />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z"/>
+              <line x1="6" y1="17" x2="18" y2="17"/>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <span class="brand-name">ChefAI</span>
+            <span id="status-pill" class="status-pill status-loading" role="status" aria-live="polite">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="status-text">Connecting...</span>
+            </span>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" role="tablist" aria-label="Main navigation">
+          <button id="tab-btn-analyze" class="nav-tab active" role="tab" aria-selected="true" data-tab="analyze" type="button">
+            Analyze Dish
+          </button>
+          <button id="tab-btn-tracker" class="nav-tab" role="tab" aria-selected="false" data-tab="tracker" type="button">
+            Calorie Tracker
+            <span id="nav-kcal-badge" class="nav-badge">0 / 2000 kcal</span>
+          </button>
+          <button id="tab-btn-library" class="nav-tab" role="tab" aria-selected="false" data-tab="library" type="button">
+            Dish Library
+          </button>
+        </nav>
+
+        <a href="/docs" class="docs-link" target="_blank" rel="noopener noreferrer">
+          API Docs
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+            <polyline points="15 3 21 3 21 9"/>
+            <line x1="10" y1="14" x2="21" y2="3"/>
+          </svg>
+        </a>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- ==================== TAB 1: ANALYZE DISH ==================== -->
+      <section id="panel-analyze" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-analyze">
+        <div class="workspace-grid">
+          <!-- Left Column: Upload & Allergen Profile -->
+          <div class="card input-card">
+            <div class="section-head">
+              <h1 class="section-title">1. Upload Food Photo</h1>
+              <span class="section-meta">JPEG, PNG, WebP · Max 10 MB</span>
+            </div>
+
+            <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Upload or drag and drop a food photo">
+              <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+              <div id="drop-placeholder" class="drop-placeholder">
+                <div class="upload-icon" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </div>
+                <p class="drop-title">Drop a dish photo here</p>
+                <p class="drop-sub">or click to browse from your device or camera</p>
+                <span class="btn-outline-sm">Choose Image</span>
+              </div>
+
+              <div id="preview-container" class="preview-container hidden">
+                <img id="preview-image" class="preview-image" alt="Uploaded dish preview" />
+                <div class="preview-bar">
+                  <div class="preview-info">
+                    <span id="file-name" class="file-name"></span>
+                    <span id="file-size" class="file-size"></span>
+                  </div>
+                  <div class="preview-actions">
+                    <button id="change-file-btn" type="button" class="btn-secondary btn-sm">Replace</button>
+                    <button id="clear-file-btn" type="button" class="btn-ghost btn-sm">Clear</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="upload-error" class="inline-error hidden" role="alert"></div>
+
+            <!-- Personal Allergen Profile -->
+            <div class="allergen-block">
+              <div class="section-head">
+                <h2 class="section-title">2. Personal Allergen Profile <span class="muted-tag">(Optional)</span></h2>
+                <button id="clear-allergens-btn" type="button" class="btn-link">Clear All</button>
+              </div>
+              <p class="helper-text">Saved automatically in your browser for future checks.</p>
+              <div id="allergen-chips" class="chip-group" role="group" aria-label="Select your allergens"></div>
+            </div>
+
+            <button id="analyze-btn" type="button" class="btn-primary" disabled>
+              <span id="analyze-spinner" class="spinner hidden" aria-hidden="true"></span>
+              <span id="analyze-label">Analyze Dish</span>
+            </button>
+          </div>
+
+          <!-- Right Column: Results -->
+          <div class="card result-card">
+            <!-- Onboarding Empty State -->
+            <div id="result-empty" class="empty-state">
+              <div class="empty-icon" aria-hidden="true">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </div>
+              <h2>Instant Dish Intelligence</h2>
+              <p>Upload any photo from our 30-dish culinary library to receive a 4-stage analysis powered by our EfficientNetV2-B0 model:</p>
+              <ol class="onboarding-steps">
+                <li><strong>Dish Recognition</strong> — Top-1 match &amp; Top-5 confidence breakdown</li>
+                <li><strong>Allergen Safety Check</strong> — Personalized warning against your profile</li>
+                <li><strong>Step-by-Step Recipe</strong> — Ingredients checklist &amp; preparation guide</li>
+                <li><strong>Ingredient Calorie Breakdown</strong> — Transparent TürKomp / MoH TÜBER math</li>
+              </ol>
+            </div>
+
+            <!-- API Error Banner -->
+            <div id="api-error" class="verdict-banner verdict-danger hidden" role="alert">
+              <div class="verdict-badge" aria-hidden="true">!</div>
+              <div>
+                <strong class="verdict-title">Analysis Failed</strong>
+                <p id="api-error-msg" class="verdict-body"></p>
+              </div>
+            </div>
+
+            <!-- Active Results Container -->
+            <div id="result-content" class="result-stack hidden">
+              <!-- State B: Dish Not Found -->
+              <div id="unknown-card" class="unknown-card hidden" role="alert" aria-live="polite">
+                <div class="unknown-header">
+                  <div class="unknown-icon" aria-hidden="true">?</div>
+                  <div>
+                    <h2 class="unknown-title">Dish Not Found</h2>
+                    <p id="unknown-message" class="unknown-msg"></p>
+                  </div>
+                </div>
+                <p class="unknown-warning">
+                  Because this photo did not match any of our 30 supported dishes with sufficient confidence,
+                  <strong>allergen safety, recipes, and calorie estimates cannot be generated</strong>.
+                </p>
+                <div class="meta-strip">
+                  <span id="unknown-conf-badge" class="pill-meta">Top confidence: —</span>
+                  <span id="unknown-thresh-badge" class="pill-meta">Threshold: —</span>
+                  <span id="unknown-latency-badge" class="pill-meta">Latency: — ms</span>
+                </div>
+                <div>
+                  <button id="browse-library-btn" type="button" class="btn-secondary btn-sm">
+                    Browse 30 Supported Dishes
+                  </button>
+                </div>
+                <details class="low-conf-details">
+                  <summary>Low-confidence model guesses</summary>
+                  <div id="unknown-top5-list" class="top5-list"></div>
+                </details>
+              </div>
+
+              <!-- State A: Dish Recognized -->
+              <div id="recognized-view" class="recognized-stack hidden">
+                <!-- 1. Dish Identification & Allergen Safety Header -->
+                <div class="hero-block">
+                  <div class="hero-top">
+                    <div>
+                      <span class="eyebrow">Identified Dish</span>
+                      <h2 id="top1-name" class="hero-title">—</h2>
+                    </div>
+                    <div class="hero-conf">
+                      <span id="top1-confidence" class="conf-value">—</span>
+                      <span class="conf-label">Confidence</span>
+                    </div>
+                  </div>
+                  <div class="progress-track" aria-hidden="true">
+                    <div id="top1-bar" class="progress-fill" style="width: 0%"></div>
+                  </div>
+                  <div class="meta-strip">
+                    <span id="latency-badge" class="pill-meta">Latency: — ms</span>
+                    <span id="raw-class-badge" class="pill-meta mono">—</span>
+                  </div>
+
+                  <div id="verdict-banner" class="verdict-banner" role="status" aria-live="polite">
+                    <div id="verdict-icon" class="verdict-badge" aria-hidden="true"></div>
+                    <div class="verdict-copy">
+                      <strong id="verdict-title" class="verdict-title"></strong>
+                      <p id="verdict-body" class="verdict-body"></p>
+                      <ul id="verdict-list" class="verdict-list hidden"></ul>
+                      <p id="verdict-disclaimer" class="verdict-disclaimer hidden">
+                        AI prediction for informational guidance only — always verify ingredients for severe allergies.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="top5-block">
+                    <h3 class="sub-heading">Top-5 Confidence Breakdown</h3>
+                    <div id="top5-list" class="top5-list"></div>
+                  </div>
+                </div>
+
+                <!-- 2. Recipe Card -->
+                <article id="recipe-card" class="sub-card hidden" aria-label="Dish Recipe">
+                  <div class="sub-card-head">
+                    <span class="eyebrow">Recipe Guide</span>
+                    <h3 id="recipe-title" class="sub-card-title">—</h3>
+                    <p id="recipe-desc" class="sub-card-desc"></p>
+                    <div class="meta-strip">
+                      <span id="recipe-prep" class="pill-meta">Prep: — min</span>
+                      <span id="recipe-cook" class="pill-meta">Cook: — min</span>
+                      <span id="recipe-servings" class="pill-meta">Yield: —</span>
+                    </div>
+                  </div>
+                  <div class="recipe-columns">
+                    <div>
+                      <h4 class="mini-heading">Ingredients</h4>
+                      <ul id="recipe-ingredients" class="checklist"></ul>
+                    </div>
+                    <div>
+                      <h4 class="mini-heading">Instructions</h4>
+                      <ol id="recipe-steps" class="steps-list"></ol>
+                    </div>
+                  </div>
+                </article>
+
+                <!-- 3. Estimated Calorie Calculation & Ingredient Breakdown Card -->
+                <article id="nutrition-card" class="sub-card nutrition-card hidden" aria-label="Calorie Calculation">
+                  <div class="nutrition-header">
+                    <div>
+                      <span class="eyebrow">Estimated Calorie Calculation</span>
+                      <div class="kcal-headline">
+                        <span id="nutr-total-kcal" class="kcal-big">—</span>
+                        <span class="kcal-unit">kcal</span>
+                        <span id="nutr-serving-meta" class="kcal-serving">—</span>
+                      </div>
+                      <span class="source-badge">TürKomp &amp; Republic of Türkiye Ministry of Health (TÜBER)</span>
+                    </div>
+
+                    <div class="portion-control" role="group" aria-label="Portion multiplier">
+                      <span class="portion-label">Portion</span>
+                      <div id="portion-buttons" class="portion-pills">
+                        <button type="button" class="portion-btn" data-mult="0.5">0.5×</button>
+                        <button type="button" class="portion-btn active" data-mult="1">1×</button>
+                        <button type="button" class="portion-btn" data-mult="1.5">1.5×</button>
+                        <button type="button" class="portion-btn" data-mult="2">2×</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Macro Summary Strip -->
+                  <div class="macro-strip">
+                    <div class="macro-box">
+                      <span class="macro-label">Protein</span>
+                      <strong id="nutr-protein" class="macro-val">— g</strong>
+                    </div>
+                    <div class="macro-box">
+                      <span class="macro-label">Carbs</span>
+                      <strong id="nutr-carbs" class="macro-val">— g</strong>
+                    </div>
+                    <div class="macro-box">
+                      <span class="macro-label">Fat</span>
+                      <strong id="nutr-fat" class="macro-val">— g</strong>
+                    </div>
+                    <div class="macro-box">
+                      <span class="macro-label">Fiber</span>
+                      <strong id="nutr-fiber" class="macro-val">— g</strong>
+                    </div>
+                    <div class="macro-box macro-dv">
+                      <span class="macro-label">Daily Ref</span>
+                      <strong id="nutr-dv-pct" class="macro-val">—%</strong>
+                    </div>
+                  </div>
+
+                  <!-- Ingredient Calorie Breakdown Table -->
+                  <div class="table-wrap">
+                    <table class="breakdown-table">
+                      <thead>
+                        <tr>
+                          <th>Ingredient</th>
+                          <th class="num">Weight</th>
+                          <th class="num">Ref / 100g</th>
+                          <th class="num">Calories</th>
+                        </tr>
+                      </thead>
+                      <tbody id="nutr-table-body"></tbody>
+                      <tfoot>
+                        <tr>
+                          <td colspan="2" class="formula-cell">
+                            Formula: <code>Weight (g) × Reference kcal/100g ÷ 100</code>
+                          </td>
+                          <td class="num total-label">Total Sum</td>
+                          <td id="nutr-table-total" class="num total-val">— kcal</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+
+                  <button id="log-meal-btn" type="button" class="btn-primary btn-log">
+                    + Log to Daily Calorie Tracker
+                  </button>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: CALORIE TRACKER ==================== -->
+      <section id="panel-tracker" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-tracker" hidden>
+        <div class="tracker-grid">
+          <!-- Daily Summary Card -->
+          <div class="card">
+            <div class="tracker-head">
+              <div>
+                <span class="eyebrow">Daily Nutrition Dashboard</span>
+                <h2 id="tracker-date-label" class="section-title-lg">Today</h2>
+              </div>
+              <form id="goal-form" class="goal-editor">
+                <label for="goal-input" class="goal-label">Daily Goal (kcal)</label>
+                <div class="goal-input-row">
+                  <input id="goal-input" type="number" min="800" max="6000" step="50" value="2000" />
+                  <button type="submit" class="btn-secondary btn-sm">Save</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="calorie-summary-box">
+              <div class="cal-numbers">
+                <div>
+                  <span class="cal-kicker">Consumed</span>
+                  <strong id="tracker-consumed" class="cal-figure">0 kcal</strong>
+                </div>
+                <div>
+                  <span class="cal-kicker">Daily Goal</span>
+                  <strong id="tracker-goal" class="cal-figure muted">2000 kcal</strong>
+                </div>
+                <div>
+                  <span id="tracker-remaining-label" class="cal-kicker">Remaining</span>
+                  <strong id="tracker-remaining" class="cal-figure accent">2000 kcal</strong>
+                </div>
+              </div>
+              <div class="progress-track progress-lg" aria-hidden="true">
+                <div id="tracker-cal-bar" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="macro-bars-grid">
+              <div class="macro-bar-card">
+                <div class="macro-bar-head"><span>Protein</span><span id="macro-protein-text">0 / 50 g</span></div>
+                <div class="progress-track"><div id="macro-protein-bar" class="progress-fill" style="width: 0%"></div></div>
+              </div>
+              <div class="macro-bar-card">
+                <div class="macro-bar-head"><span>Carbohydrates</span><span id="macro-carbs-text">0 / 260 g</span></div>
+                <div class="progress-track"><div id="macro-carbs-bar" class="progress-fill" style="width: 0%"></div></div>
+              </div>
+              <div class="macro-bar-card">
+                <div class="macro-bar-head"><span>Fat</span><span id="macro-fat-text">0 / 65 g</span></div>
+                <div class="progress-track"><div id="macro-fat-bar" class="progress-fill" style="width: 0%"></div></div>
+              </div>
+              <div class="macro-bar-card">
+                <div class="macro-bar-head"><span>Fiber</span><span id="macro-fiber-text">0 / 25 g</span></div>
+                <div class="progress-track"><div id="macro-fiber-bar" class="progress-fill" style="width: 0%"></div></div>
+              </div>
+            </div>
+
+            <p class="attribution-note">
+              Nutrition reference values sourced from
+              <a href="https://www.turkomp.gov.tr" target="_blank" rel="noopener noreferrer">TürKomp (Turkish National Food Composition Database)</a>
+              and Republic of Türkiye Ministry of Health (TÜBER) adult daily reference intakes (2,000 kcal).
+            </p>
+          </div>
+
+          <!-- Today's Meal Log Card -->
+          <div class="card">
+            <div class="section-head">
+              <h2 class="section-title">Today's Meal Log</h2>
+              <button id="clear-log-btn" type="button" class="btn-link danger-link">Clear Today's Log</button>
+            </div>
+            <div id="meal-log-empty" class="empty-log">
+              No meals logged today yet. Analyze a dish or pick one from the Dish Library to log your first meal.
+            </div>
+            <ul id="meal-log-list" class="meal-log-list hidden"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: DISH LIBRARY ==================== -->
+      <section id="panel-library" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-library" hidden>
+        <div class="card library-controls">
+          <div class="library-top">
+            <div>
+              <span class="eyebrow">30 Supported Dishes</span>
+              <h2 class="section-title-lg">Dish Library</h2>
+            </div>
+            <input id="library-search" type="search" class="search-input" placeholder="Search dishes (e.g., Baklava, Soup, Chicken)..." aria-label="Search supported dishes" />
+          </div>
+          <div class="library-filter-row">
+            <span class="filter-label">Exclude allergens:</span>
+            <div id="library-filter-chips" class="chip-group"></div>
+          </div>
+        </div>
+
+        <div id="library-grid" class="library-grid"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>ChefAI · EfficientNetV2-B0 (30 Classes · 88.57% Test Accuracy)</span>
+      <span>Nutrition Reference: TürKomp &amp; Republic of Türkiye Ministry of Health (TÜBER)</span>
+    </footer>
+  </div>
+
+  <!-- Dish Detail Modal -->
+  <div id="dish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-dish-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">Dish Details</span>
+          <h2 id="modal-dish-title" class="modal-title">—</h2>
+        </div>
+        <button id="modal-close-btn" type="button" class="modal-close" aria-label="Close modal">×</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

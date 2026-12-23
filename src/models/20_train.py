@@ -29,9 +29,18 @@ from src.models.trainer import (
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse training CLI arguments."""
     parser = argparse.ArgumentParser(description="Train ChefAI classification model.")
+    parser.add_argument(
+        "--model-name",
+        type=str,
+        default=None,
+        help="timm backbone name (default: tf_efficientnetv2_b0.in1k)",
+    )
     parser.add_argument("--epochs", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--grad-accum-steps", type=int, default=None)
+    parser.add_argument("--num-workers", type=int, default=None)
     parser.add_argument("--lr", type=float, default=None)
+    parser.add_argument("--run-name", type=str, default=None, help="MLflow run name")
     parser.add_argument("--no-mlflow", action="store_true")
     parser.add_argument("--no-mixup", action="store_true", help="Disable MixUp and CutMix")
     parser.add_argument("--no-ema", action="store_true", help="Disable EMA model tracking")
@@ -54,10 +63,20 @@ def apply_cli_overrides(cfg: TrainConfig, args: argparse.Namespace) -> TrainOpti
         if args.batch_size < 1:
             raise ValueError(f"--batch-size must be >= 1, got {args.batch_size}")
         cfg.batch_size = args.batch_size
+    if args.grad_accum_steps is not None:
+        if args.grad_accum_steps < 1:
+            raise ValueError(f"--grad-accum-steps must be >= 1, got {args.grad_accum_steps}")
+        cfg.grad_accum_steps = args.grad_accum_steps
+    if args.num_workers is not None:
+        if args.num_workers < 0:
+            raise ValueError(f"--num-workers must be >= 0, got {args.num_workers}")
+        cfg.num_workers = args.num_workers
     if args.lr is not None:
         if args.lr <= 0:
             raise ValueError(f"--lr must be > 0, got {args.lr}")
         cfg.learning_rate = args.lr
+    if args.run_name is not None:
+        cfg.mlflow_run_name = args.run_name
     if args.freeze_epochs < 0:
         raise ValueError(f"--freeze-epochs must be >= 0, got {args.freeze_epochs}")
     return TrainOptions(
@@ -78,6 +97,11 @@ def main() -> None:
     args = parse_args()
     cfg = TrainConfig()
     model_cfg = ModelConfig()
+    if args.model_name is not None:
+        cleaned = args.model_name.strip()
+        if not cleaned:
+            raise ValueError("--model-name must be a non-empty string")
+        model_cfg.model_name = cleaned
     options = apply_cli_overrides(cfg, args)
 
     set_seed(cfg.seed)

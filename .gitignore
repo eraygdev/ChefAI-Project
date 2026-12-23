@@ -42,9 +42,9 @@ htmlcov/
 !data/.gitkeep
 
 # Model artifacts
-/models/*.pth
-/models/*.pt
-/models/*.onnx
+/models/**/*.pth
+/models/**/*.pt
+/models/**/*.onnx
 !models/.gitkeep
 
 # MLflow
@@ -82,6 +82,7 @@ Thumbs.db
 
 # Docker
 docker/docker-compose.override.yml
+docker/.env.prod
 
 # Monitoring
 monitoring/data/

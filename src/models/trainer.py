@@ -396,6 +396,7 @@ def _run_epoch_step(ctx: TrainingContext, state: _LoopState, epoch: int) -> bool
             val_acc=val_acc,
             train_acc=train_acc,
             classes=ctx.classes,
+            model_name=ctx.model_cfg.model_name,
         )
         return False
 
@@ -423,6 +424,7 @@ def _finalize_swa(ctx: TrainingContext, state: _LoopState) -> float:
             val_acc=swa_val_acc,
             train_acc=0.0,
             classes=ctx.classes,
+            model_name=ctx.model_cfg.model_name,
         )
         print(f"SWA checkpoint saved: {ctx.cfg.checkpoint_path}")
         return swa_val_acc

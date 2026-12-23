@@ -35,13 +35,29 @@ def build_model(
 
 
 def get_target_layer(model: nn.Module) -> nn.Module:
-    """Return the last convolutional layer for GradCAM or attribution."""
+    """Return the last convolutional layer/stage for GradCAM across timm backbones."""
     conv_head = getattr(model, "conv_head", None)
     if isinstance(conv_head, nn.Module):
         return conv_head
-    features = getattr(model, "features", None)
-    if isinstance(features, nn.Sequential | nn.ModuleList) and len(features) > 0:
-        return cast(nn.Module, features[-1])
+
+    layer4 = getattr(model, "layer4", None)
+    if isinstance(layer4, nn.Sequential | nn.ModuleList) and len(layer4) > 0:
+        return cast(nn.Module, layer4[-1])
+    if isinstance(layer4, nn.Module):
+        return layer4
+
+    for attr in ("stages", "features"):
+        container = getattr(model, attr, None)
+        if isinstance(container, nn.Sequential | nn.ModuleList) and len(container) > 0:
+            return cast(nn.Module, container[-1])
+
+    last_conv: nn.Module | None = None
+    for module in model.modules():
+        if isinstance(module, nn.Conv2d):
+            last_conv = module
+    if last_conv is not None:
+        return last_conv
+
     raise ValueError("Target convolutional layer not found")
 
 
@@ -82,12 +98,15 @@ def save_checkpoint(
     val_acc: float,
     train_acc: float,
     classes: list[str],
+    model_name: str | None = None,
 ) -> None:
     """Save model weights and metadata checkpoint."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    resolved_model_name = model_name or ModelConfig().model_name
     torch.save(
         {
             "epoch": epoch,
+            "model_name": resolved_model_name,
             "model_state": model.state_dict(),
             "val_acc": val_acc,
             "train_acc": train_acc,
@@ -120,7 +139,7 @@ def load_model_from_checkpoint(
     if "model_state" not in ckpt:
         raise ValueError(f"Checkpoint missing 'model_state': {path}")
 
-    ckpt_classes = ckpt.get("classes")
+    ckpt_classes = ckpt.get("classes") or ckpt.get("class_names")
     if isinstance(ckpt_classes, list) and ckpt_classes:
         classes = [str(c) for c in ckpt_classes]
         num_classes = len(classes)
@@ -132,8 +151,15 @@ def load_model_from_checkpoint(
                 f"Class count mismatch in {path}: checkpoint={num_classes}, fallback={len(classes)}"
             )
 
+    ckpt_model_name = ckpt.get("model_name")
+    resolved_model_name = (
+        ckpt_model_name.strip()
+        if isinstance(ckpt_model_name, str) and ckpt_model_name.strip()
+        else model_cfg.model_name
+    )
+
     model = build_model(
-        model_name=model_cfg.model_name,
+        model_name=resolved_model_name,
         num_classes=num_classes,
         pretrained=False,
         dropout=model_cfg.dropout,

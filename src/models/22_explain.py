@@ -92,7 +92,10 @@ def main() -> None:
         CLASSES,
         device,
     )
-    print(f"Checkpoint: {args.checkpoint} (val_acc={ckpt.get('val_acc', '?')})")
+    resolved_model = ckpt.get("model_name", model_cfg.model_name)
+    print(
+        f"Checkpoint: {args.checkpoint} (model={resolved_model}, val_acc={ckpt.get('val_acc', '?')})"
+    )
 
     class_to_idx: dict[str, int] = {name: i for i, name in enumerate(classes)}
     idx_to_class: dict[int, str] = dict(enumerate(classes))

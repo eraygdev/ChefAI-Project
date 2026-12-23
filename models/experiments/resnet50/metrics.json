@@ -1,0 +1,200 @@
+{
+  "model_name": "resnet50",
+  "num_classes": 30,
+  "epochs_trained": 45,
+  "best_epoch": 33,
+  "best_val_acc": 0.884,
+  "test_acc_tta": 0.880667,
+  "macro_f1": 0.880905,
+  "weighted_f1": 0.880905,
+  "macro_precision": 0.884543,
+  "macro_recall": 0.880667,
+  "test_loss": 0.609128,
+  "params_total": 23569502,
+  "params_trainable": 23569502,
+  "checkpoint_size_mb": 90.218,
+  "cpu_latency_ms": 91.581,
+  "gpu_latency_ms": 3.866,
+  "per_class": {
+    "avokado_tost": {
+      "precision": 0.9479,
+      "recall": 0.91,
+      "f1_score": 0.9286,
+      "support": 100
+    },
+    "baklava": {
+      "precision": 0.9362,
+      "recall": 0.88,
+      "f1_score": 0.9072,
+      "support": 100
+    },
+    "borek": {
+      "precision": 0.7521,
+      "recall": 0.88,
+      "f1_score": 0.8111,
+      "support": 100
+    },
+    "bulgur_pilavi": {
+      "precision": 0.8367,
+      "recall": 0.82,
+      "f1_score": 0.8283,
+      "support": 100
+    },
+    "domates_corbasi": {
+      "precision": 0.8393,
+      "recall": 0.94,
+      "f1_score": 0.8868,
+      "support": 100
+    },
+    "etli_nohut": {
+      "precision": 0.6694,
+      "recall": 0.83,
+      "f1_score": 0.7411,
+      "support": 100
+    },
+    "firin_sebze": {
+      "precision": 0.8,
+      "recall": 0.84,
+      "f1_score": 0.8195,
+      "support": 100
+    },
+    "gozleme": {
+      "precision": 0.8286,
+      "recall": 0.87,
+      "f1_score": 0.8488,
+      "support": 100
+    },
+    "hamsi_tava": {
+      "precision": 0.9897,
+      "recall": 0.96,
+      "f1_score": 0.9746,
+      "support": 100
+    },
+    "izgara_tavuk": {
+      "precision": 0.8958,
+      "recall": 0.86,
+      "f1_score": 0.8776,
+      "support": 100
+    },
+    "karniyarik": {
+      "precision": 0.8889,
+      "recall": 0.88,
+      "f1_score": 0.8844,
+      "support": 100
+    },
+    "kek": {
+      "precision": 0.8958,
+      "recall": 0.86,
+      "f1_score": 0.8776,
+      "support": 100
+    },
+    "kisir": {
+      "precision": 0.8762,
+      "recall": 0.92,
+      "f1_score": 0.8976,
+      "support": 100
+    },
+    "kofte": {
+      "precision": 0.9082,
+      "recall": 0.89,
+      "f1_score": 0.899,
+      "support": 100
+    },
+    "kurabiye": {
+      "precision": 0.8889,
+      "recall": 0.8,
+      "f1_score": 0.8421,
+      "support": 100
+    },
+    "kuru_fasulye": {
+      "precision": 0.7416,
+      "recall": 0.66,
+      "f1_score": 0.6984,
+      "support": 100
+    },
+    "lahmacun": {
+      "precision": 0.9785,
+      "recall": 0.91,
+      "f1_score": 0.943,
+      "support": 100
+    },
+    "manti": {
+      "precision": 0.8952,
+      "recall": 0.94,
+      "f1_score": 0.9171,
+      "support": 100
+    },
+    "mercimek_corbasi": {
+      "precision": 0.9079,
+      "recall": 0.69,
+      "f1_score": 0.7841,
+      "support": 100
+    },
+    "midye": {
+      "precision": 0.9798,
+      "recall": 0.97,
+      "f1_score": 0.9749,
+      "support": 100
+    },
+    "omlet": {
+      "precision": 0.8131,
+      "recall": 0.87,
+      "f1_score": 0.8406,
+      "support": 100
+    },
+    "pankek": {
+      "precision": 0.9223,
+      "recall": 0.95,
+      "f1_score": 0.936,
+      "support": 100
+    },
+    "patates_kizartmasi": {
+      "precision": 0.9505,
+      "recall": 0.96,
+      "f1_score": 0.9552,
+      "support": 100
+    },
+    "pirinc_pilavi": {
+      "precision": 0.901,
+      "recall": 0.91,
+      "f1_score": 0.9055,
+      "support": 100
+    },
+    "pizza": {
+      "precision": 0.9255,
+      "recall": 0.87,
+      "f1_score": 0.8969,
+      "support": 100
+    },
+    "simit": {
+      "precision": 0.9412,
+      "recall": 0.96,
+      "f1_score": 0.9505,
+      "support": 100
+    },
+    "sutlac": {
+      "precision": 0.9884,
+      "recall": 0.85,
+      "f1_score": 0.914,
+      "support": 100
+    },
+    "tavuk_suyu_corba": {
+      "precision": 0.8333,
+      "recall": 0.9,
+      "f1_score": 0.8654,
+      "support": 100
+    },
+    "yaprak_sarma": {
+      "precision": 0.8952,
+      "recall": 0.94,
+      "f1_score": 0.9171,
+      "support": 100
+    },
+    "zeytinyagli_fasulye": {
+      "precision": 0.9091,
+      "recall": 0.9,
+      "f1_score": 0.9045,
+      "support": 100
+    }
+  }
+}

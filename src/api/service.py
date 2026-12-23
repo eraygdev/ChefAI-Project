@@ -119,8 +119,8 @@ def predict_image(
     )
 
 
-def initialize_model(spec: ModelLoadSpec) -> tuple[nn.Module, dict[int, str], str | None]:
-    """Load checkpoint if present, otherwise initialize random weights."""
+def initialize_model(spec: ModelLoadSpec) -> tuple[nn.Module, dict[int, str], str | None, str]:
+    """Load checkpoint if present, otherwise initialize random weights (offline)."""
     if spec.model_path.exists():
         model, classes, ckpt = load_model_from_checkpoint(
             spec.model_path,
@@ -128,7 +128,8 @@ def initialize_model(spec: ModelLoadSpec) -> tuple[nn.Module, dict[int, str], st
             spec.fallback_classes,
             spec.device,
         )
-        return model, dict(enumerate(classes)), str(ckpt.get("val_acc", "?"))
+        resolved_name = str(ckpt.get("model_name") or spec.cfg.model_name)
+        return model, dict(enumerate(classes)), str(ckpt.get("val_acc", "?")), resolved_name
 
     model = build_model(
         model_name=spec.cfg.model_name,
@@ -136,4 +137,9 @@ def initialize_model(spec: ModelLoadSpec) -> tuple[nn.Module, dict[int, str], st
         pretrained=False,
         dropout=spec.cfg.dropout,
     )
-    return model.to(spec.device).eval(), dict(enumerate(spec.fallback_classes)), None
+    return (
+        model.to(spec.device).eval(),
+        dict(enumerate(spec.fallback_classes)),
+        None,
+        spec.cfg.model_name,
+    )

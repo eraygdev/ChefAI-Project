@@ -12,14 +12,21 @@ service monitoring.
 
 | Layer | Technology |
 | --- | --- |
-| Deep Learning | PyTorch, torchvision, timm (`tf_efficientnetv2_b0.in1k`) |
+| Deep Learning | PyTorch, torchvision, timm (`tf_efficientnetv2_b0.in1k` production champion; multi-backbone via `--model-name`) |
+| Dataset | 30 curated Turkish food classes (6,000 images: 1,500 train / 1,500 val / 3,000 test) |
 | Data Pipeline | OpenCV, Pillow, icrawler, DVC |
 | Experiment Tracking | MLflow, PostgreSQL, MinIO (S3-compatible storage) |
 | Hyperparameter Tuning | Optuna (`MedianPruner`) |
 | Explainability | GradCAM attribution heatmaps |
-| API Serving | FastAPI, Gunicorn, Uvicorn, Pydantic |
+| API Serving | FastAPI, Gunicorn, Uvicorn, Pydantic (CORS-enabled, 100% offline CPU inference) |
 | Monitoring | Prometheus, Grafana (`prometheus-fastapi-instrumentator`) |
 | Code Quality & CI | Poetry, Ruff, Mypy, Pytest, pre-commit, GitHub Actions |
+
+## Production Model Benchmark
+
+See [docs/model_comparison.md](docs/model_comparison.md) for the full apples-to-apples benchmark comparing EfficientNetV2-B0 against ResNet-50 on the 30-class test split:
+
+- **Production Champion:** `tf_efficientnetv2_b0.in1k` — **88.57%** 4-view TTA test accuracy (`0.8858` Macro F1, `0.5644` test NLL), `5.90M` parameters (`22.87 MB` checkpoint), and **`23.02 ms`** single-image CPU inference latency (~4x faster and ~4x smaller than ResNet-50).
 
 ## Key Technical Features
 
@@ -97,6 +104,26 @@ cd docker && docker compose --profile monitor up -d
 cd docker && docker compose down
 ```
 
+### Production Deployment (Cloudflare Tunnel)
+
+For lightweight production servers (excluding MLflow, MinIO, and PostgreSQL to avoid
+RAM overhead and port conflicts), use `docker/docker-compose.prod.yml` and `docker/.env.prod.example`:
+
+```bash
+# 1. Place the trained champion checkpoint at ./models/best_model.pt
+# 2. Configure production environment variables (docker/.env.prod is gitignored)
+cp docker/.env.prod.example docker/.env.prod
+
+# 3. Start production API only (binds 127.0.0.1:8095 -> Cloudflare Tunnel target)
+cd docker && docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+
+# Or include zero-touch Prometheus (:9095) + Grafana (:3005) with auto-provisioned dashboard
+cd docker && docker compose --env-file .env.prod -f docker-compose.prod.yml --profile monitor up -d --build
+```
+
+- `chefai-api` binds `127.0.0.1:8095` (for Cloudflare Tunnel routing `https://chefai.burakkirlak.dev` → `http://localhost:8095`) with Gunicorn `--forwarded-allow-ips="*"` and env-configurable `CORS_ORIGINS`.
+- Grafana automatically provisions the `Prometheus` datasource and **ChefAI API Overview** dashboard from `monitoring/grafana/`.
+
 | Service | URL | Default Credentials |
 | --- | --- | --- |
 | API Docs | `http://localhost:8000/docs` | - |
@@ -155,11 +182,17 @@ poetry run python -m src.data.11_manage clear processed
 ### Training Examples
 
 ```bash
+# Default EfficientNetV2-B0 training with MLflow
+poetry run python -m src.models.20_train --run-name efficientnetv2_b0
+
+# Multi-backbone training (e.g., ResNet-50)
+poetry run python -m src.models.20_train --model-name resnet50 --run-name resnet50
+
 # Quick verification run without MLflow
 poetry run python -m src.models.20_train --epochs 2 --no-mlflow
 
 # Custom training parameters
-poetry run python -m src.models.20_train --epochs 35 --batch-size 8 --lr 1e-3
+poetry run python -m src.models.20_train --epochs 35 --batch-size 16 --grad-accum-steps 2 --lr 1e-3
 
 # Disable optional regularizers
 poetry run python -m src.models.20_train --no-mixup --no-ema
@@ -184,18 +217,26 @@ poetry run python scripts/best_acc.py
 ## API Endpoints
 
 The FastAPI service (`src/api/main.py`) loads the checkpoint defined by
-`MODEL_PATH` (default: `models/best_model.pt`).
+`MODEL_PATH` (default: `models/best_model.pt`) completely offline (`pretrained=False`)
+and automatically detects `model_name` and the 30 class names from checkpoint metadata.
+Cross-origin requests are enabled via `CORSMiddleware` and configurable with the
+`CORS_ORIGINS` environment variable (comma-separated origins, default `*`).
+
+> **Deployment Note (`models/best_model.pt`):** Trained `.pt` checkpoints are gitignored
+> (`/models/**/*.pt`) to keep the repository lightweight. When deploying the API container
+> on another server, copy the trained production checkpoint (`tf_efficientnetv2_b0.in1k`)
+> to `./models/best_model.pt` before running `cd docker && docker compose --profile app --profile monitor up -d --build`.
 
 | Endpoint | Method | Description |
 | --- | --- | --- |
-| `/health` | `GET` | Service status, loaded device, and model state |
+| `/health` | `GET` | Service status, loaded model name, class count, device, and weight state |
 | `/predict` | `POST` | Upload an image to get top-1 prediction and top-5 probabilities |
 | `/check-allergy` | `POST` | Upload an image with comma-separated allergens to receive safety warnings |
 | `/metrics` | `GET` | Prometheus metrics endpoint |
 | `/docs` | `GET` | Interactive OpenAPI (Swagger) documentation |
 
-Supported allergen keys: `gluten`, `sut`, `yumurta`, `et`, `tavuk`,
-`avokado`, `nohut`, `balik`, `findik`.
+Supported allergen keys (covering all 30 classes via `DISH_ALLERGENS` in `src/api/allergens.py`):
+`gluten`, `sut`, `yumurta`, `et`, `tavuk`, `avokado`, `nohut`, `balik`, `findik`.
 
 ## Code Quality and Testing
 

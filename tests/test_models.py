@@ -10,6 +10,7 @@ from src.models.config import ModelConfig, TrainConfig
 from src.models.engine import evaluate, mix_batch, train_one_epoch
 from src.models.model import (
     build_model,
+    get_target_layer,
     load_model_from_checkpoint,
     save_checkpoint,
 )
@@ -113,3 +114,59 @@ def test_train_one_epoch_and_run_training(tmp_path: Path) -> None:
     assert loss >= 0.0 and val_loss >= 0.0
     assert 0.0 <= acc <= 1.0 and 0.0 <= val_acc <= 1.0
     assert step == 0
+
+
+@pytest.mark.parametrize("model_name", ["tf_efficientnetv2_b0.in1k", "resnet50"])
+def test_multi_backbone_instantiation_and_gradcam_target(model_name: str) -> None:
+    model = build_model(model_name=model_name, num_classes=4, pretrained=False)
+    model.eval()
+    target_layer = get_target_layer(model)
+    assert isinstance(target_layer, torch.nn.Module)
+    out = model(torch.randn(1, 3, 64, 64))
+    assert out.shape == (1, 4)
+
+
+def test_checkpoint_metadata_roundtrip_and_legacy_fallback(tmp_path: Path) -> None:
+    classes = ["baklava", "borek", "kofte", "pizza"]
+    resnet = build_model(model_name="resnet50", num_classes=len(classes), pretrained=False)
+    resnet_ckpt = tmp_path / "resnet50.pt"
+    save_checkpoint(
+        resnet_ckpt,
+        resnet,
+        epoch=5,
+        val_acc=0.88,
+        train_acc=0.91,
+        classes=classes,
+        model_name="resnet50",
+    )
+
+    # Default ModelConfig points to tf_efficientnetv2_b0.in1k, but loader must read resnet50 from checkpoint
+    default_cfg = ModelConfig(num_classes=len(classes), pretrained=False, image_size=64)
+    loaded_resnet, loaded_classes, ckpt = load_model_from_checkpoint(
+        resnet_ckpt, default_cfg, classes, torch.device("cpu")
+    )
+    assert ckpt["model_name"] == "resnet50"
+    assert loaded_classes == classes
+    assert loaded_resnet(torch.randn(1, 3, 64, 64)).shape == (1, len(classes))
+
+    # Legacy checkpoint without model_name falls back gracefully to default ModelConfig.model_name
+    effnet = build_model(
+        model_name=default_cfg.model_name, num_classes=len(classes), pretrained=False
+    )
+    legacy_ckpt = tmp_path / "legacy.pt"
+    torch.save(
+        {
+            "epoch": 1,
+            "model_state": effnet.state_dict(),
+            "val_acc": 0.80,
+            "train_acc": 0.82,
+            "num_classes": len(classes),
+            "classes": classes,
+        },
+        legacy_ckpt,
+    )
+    loaded_legacy, legacy_classes, _ = load_model_from_checkpoint(
+        legacy_ckpt, default_cfg, classes, torch.device("cpu")
+    )
+    assert legacy_classes == classes
+    assert loaded_legacy(torch.randn(1, 3, 64, 64)).shape == (1, len(classes))
